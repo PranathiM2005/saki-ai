@@ -1,0 +1,45 @@
+# Saki AI — ONE service, ONE port, zero setup:
+#
+#   docker compose up --build
+#   open http://localhost:5000
+#
+# That single Flask port serves BOTH the React UI and the /api/* routes
+# (see the root Dockerfile: it builds the frontend, then bakes it into
+# backend/static, which app.py serves directly) — no separate frontend
+# port, no CORS to think about, nothing else to open.
+#
+# No .env file, no API key, nothing else required. With no key set, the
+# backend runs in DEMO MODE: /api/health honestly reports ai_connected:
+# false, and /api/chat answers the 6 "Live Demo Scenario" prompts in the
+# sidebar with real, clearly-labeled scripted responses ("Demo answer · no
+# AI key") instead of erroring out — so the whole product is visibly
+# working end-to-end on first run.
+#
+# To see LIVE AI answers instead of demo ones:
+#   cp .env.example .env     # then paste in GEMINI_API_KEY or OPENAI_API_KEY
+#   docker compose up --build
+#
+# Actively developing the frontend (want hot-reload)? Use the two-container
+# dev setup instead: docker compose -f docker-compose.dev.yml up --build
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: saki-ai
+    ports:
+      - "5000:5000"
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      AI_PROVIDER: ${AI_PROVIDER:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      PORT: "5000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s

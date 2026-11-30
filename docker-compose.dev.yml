@@ -1,0 +1,42 @@
+# DEV variant — two containers, Vite hot-reload for frontend work:
+#
+#   docker compose -f docker-compose.dev.yml up --build
+#
+# Frontend -> http://localhost:5173 (edits in frontend/src hot-reload)
+# Backend  -> http://localhost:5000
+#
+# For judges / a plain demo, use the single-port setup instead:
+#   docker compose up --build        (reads docker-compose.yml, one port: 5000)
+
+services:
+  backend:
+    build: ./backend
+    container_name: saki-ai-backend
+    ports:
+      - "5000:5000"
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      AI_PROVIDER: ${AI_PROVIDER:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      PORT: "5000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  frontend:
+    build: ./frontend
+    container_name: saki-ai-frontend
+    ports:
+      - "5173:5173"
+    environment:
+      # The browser (not the container) calls this URL directly, so
+      # localhost:5000 is correct here — both ports are published to the
+      # host above.
+      VITE_API_BASE: ${VITE_API_BASE:-http://localhost:5000}
+    depends_on:
+      - backend
